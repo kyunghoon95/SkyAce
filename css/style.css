@@ -1,0 +1,73 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #0b1622;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  background: #000;
+}
+
+/* 이름 입력 창 (글자 크기는 ranking.js가 게임 화면 크기에 맞춤) */
+#nameForm {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: 22em;
+  padding: 1.4em 1.5em;
+  border: 2px solid rgba(255, 216, 74, 0.7);
+  border-radius: 0.8em;
+  background: rgba(8, 16, 32, 0.94);
+  color: #e6eef8;
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+  text-align: center;
+}
+#nameForm[hidden] { display: none; }
+#nameForm h2 { margin: 0 0 0.5em; font-size: 1.3em; color: #ffd84a; }
+#nameForm p { margin: 0.5em 0; }
+#nameScore { margin-left: 0.3em; font-size: 1.3em; color: #fff; }
+#nameInput {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.45em;
+  border: 2px solid #4a6a92;
+  border-radius: 0.4em;
+  background: #fff;
+  color: #101828;
+  font-weight: bold;
+  font-size: max(1.2em, 16px); /* 16px보다 작으면 아이폰에서 화면이 확대됨 */
+  font-family: inherit;
+  text-align: center;
+}
+#nameInput:focus { outline: none; border-color: #ffd84a; }
+#nameForm #nameMsg { min-height: 1.4em; font-size: 0.8em; color: #9fb8d0; }
+#nameForm #nameMsg.bad { color: #ff9a8a; }
+#nameForm div { display: flex; gap: 0.7em; margin-top: 0.9em; }
+#nameForm button {
+  flex: 1;
+  padding: 0.6em 0;
+  border: 0;
+  border-radius: 0.4em;
+  background: #33465f;
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+#nameForm button[type='submit'] { background: #ffd84a; color: #1a2233; }
+#nameForm button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>SKY ACE</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <form id="nameForm" autocomplete="off" hidden>
+    <h2>순위표에 이름 남기기</h2>
+    <p>내 점수 <b id="nameScore"></b></p>
+    <input id="nameInput" type="text" maxlength="8" placeholder="이름 (최대 8자)" aria-label="이름" enterkeyhint="done" spellcheck="false">
+    <p id="nameMsg" role="status">모두에게 보이니 본명 대신 별명을 써 주세요.</p>
+    <div><button type="button" id="nameSkip">건너뛰기</button><button type="submit">등록</button></div>
+  </form>
+  <script src="js/core.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/bullets.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/enemies.js"></script>
+  <script src="js/items.js"></script>
+  <script src="js/bosses.js"></script>
+  <script src="js/stages.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/ranking.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
