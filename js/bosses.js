@@ -19,7 +19,7 @@
   const CUT_BREAK = 25; // 컷신 시작 후 부품이 흔들리기 시작하는 시점
   G.cutscene = null;    // 컷신 중이면 { t, dur, title, name, sub, line, textAt } — 플레이어 사격·피격 정지, UI 연출용
   /* 최종 보스 GOLIATH 페이즈 전환 (프레임)
-     2페이즈 컷신: 연쇄 폭발 → CUT_SWAP 에 섬광·연기와 함께 02 그림으로 바뀜
+     2페이즈 컷신: 연쇄 폭발 → CUT_SWAP 에 섬광·연기와 함께 전차(TANK) → 폭격기(BOMBER)로 바뀜
      3페이즈 변신: 연쇄 폭발 → TF_BLAST 에 큰 섬광·연기 속에서 로봇(03)으로 바뀜 → 연기가 걷힘 → TF_EYES 에 눈에 불이 들어옴 */
   const CUT_SWAP = 100;
   const TF_BLAST = 90;
@@ -111,13 +111,14 @@
   };
   function drawMuzzle(c, b) {
     if (!(b.mz > 0)) return;
-    const [x, y] = b.def.muzzle || b.def.core;
     const k = b.mz / (b.mzBig ? 10 : 5), s = b.mzBig ? 1.6 : 1;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.fillStyle = `rgba(255,140,40,${0.35 * k})`; G.circ(c, x, y + 2, 11 * s * (1.3 - k * 0.3));
-    c.fillStyle = `rgba(255,190,80,${0.7 * k})`; G.ell(c, x, y + 5 * s, 4.5 * s, 9 * s * k + 3);
-    c.fillStyle = `rgba(255,250,220,${0.9 * k})`; G.circ(c, x, y + 1, 3.2 * s);
+    for (const [x, y] of b.def.muzzles || [b.def.muzzle || b.def.core]) { // muzzles: 포구가 여러 개인 보스
+      c.fillStyle = `rgba(255,140,40,${0.35 * k})`; G.circ(c, x, y + 2, 11 * s * (1.3 - k * 0.3));
+      c.fillStyle = `rgba(255,190,80,${0.7 * k})`; G.ell(c, x, y + 5 * s, 4.5 * s, 9 * s * k + 3);
+      c.fillStyle = `rgba(255,250,220,${0.9 * k})`; G.circ(c, x, y + 1, 3.2 * s);
+    }
     c.restore();
   }
 
@@ -131,18 +132,22 @@
     engine: [-16.67, -30, 33.33, 63.33],
   };
   for (const k in ART) ART[k] = G.addArt(k, `assets/boss/${k}.png`, ART[k]);
-  /* 최종 보스 GOLIATH 페이즈별 그림: 01(폭격기) → 02(부서지고 무장이 늘어난 폭격기) → 03(변신 로봇)
-     세 장 모두 1245×832. GOL_SCALE: 최종 보스 전체 크기 (그림·판정·포탑 위치가 함께 바뀜)
+  /* 최종 보스 GOLIATH 페이즈별 그림: tank(거대 전차) → 01(폭격기) → 03(변신 로봇). 02 는 지금 쓰지 않음
+     01·03 은 1245×832. GOL_SCALE: 폭격기·로봇 크기 (그림·판정·포탑 위치가 함께 바뀜)
      로봇은 폭격기보다 넓어서 0.88 을 한 번 더 곱함 */
   const GOL_SCALE = 0.8;
   const ROBOT_SCALE = 0.88 * GOL_SCALE;
   const GOL_BASE = [-246, -160, 492, 328.8]; // 원래 크기 (1 = 폭 492)
   const GOL_BOX = GOL_BASE.map((v) => v * GOL_SCALE);
   const ROBOT_BOX = GOL_BASE.map((v) => v * ROBOT_SCALE);
+  /* 전차 그림 677×882. 좌표는 그림 픽셀로 적고 TK 로 바꿈 (중심 = 포탑 가운데). TANK_LEN: 포신 포함 화면 길이 */
+  const TANK_LEN = 300;
+  const TS = TANK_LEN / 882;
+  const TK = (x, y, ...r) => [(x - 338.5) * TS, (y - 440) * TS, ...r.map((v) => v * TS)];
+  const TANK_BOX = TK(0, 0, 677, 882);
+  G.addArt('tank', 'assets/boss/tank.png', TANK_BOX);
   G.addArt('gol1', 'assets/boss/01.png', GOL_BOX);
-  G.addArt('gol2', 'assets/boss/02.png', GOL_BOX);
   G.addArt('gol3', 'assets/boss/03.png', ROBOT_BOX);
-  const GOL_ART = ['gol1', 'gol2'];
   const drawArt = G.drawArt;
   function artShadow(c, name, [dx, dy, sc]) {
     c.save();
@@ -303,6 +308,131 @@
         }
       }
       c.restore();
+    },
+  };
+
+  /* ---------- 최종 보스 2페이즈: 폭격기 (01.png) ----------
+     좌표는 원래 크기 그림 기준으로 적혀 있음 → 아래에서 GOL_SCALE 만큼 줄임 */
+  const BOMBER = {
+    name: 'GOLIATH', sub: '초거대 폭격기', ty: 170,
+    baked: true, ground: false, muzzles: null, boom: null,
+    core: [0, 115],
+    // 날개 아래 미사일 포드(바깥 2·안쪽 2) + 기수 쌍포
+    parts: [
+      { dx: -73, dy: 20, r: 15, hp: 220, f: 'wing', off: 0 },
+      { dx: 73, dy: 20, r: 15, hp: 220, f: 'wing', off: 30 },
+      { dx: -200, dy: 20, r: 15, hp: 220, f: 'wing', off: 15 },
+      { dx: 200, dy: 20, r: 15, hp: 220, f: 'wing', off: 45 },
+      { dx: 0, dy: 73, r: 17, hp: 260, f: 'nose', off: 0 },
+    ],
+    body: [[0, -100, 28], [0, -30, 30], [0, 40, 30], [0, 110, 24], [-80, 4, 26], [80, 4, 26], [-150, 0, 22], [150, 0, 22], [-215, -4, 16], [215, -4, 16], [-62, -140, 18], [62, -140, 18]],
+    move(b) {
+      // 전차 자리에서 이어서 부드럽게 움직임
+      b.x = G.lerp(b.x, G.W / 2 + Math.sin(b.t * 0.01) * 45, 0.06);
+      b.y = G.lerp(b.y, this.ty + Math.sin(b.t * 0.017) * 18, 0.06);
+    },
+    pf: {
+      wing(b, p, x, y) { if ((b.pt + p.off) % 60 === 0) G.pat.aimed(x, y, 3.2, 3, 0.2, { color: '#ff6a3a' }); },
+      nose(b, p, x, y) {
+        if (b.pt % 8 === 0) G.eb(x, y, DOWN + Math.sin(b.pt * 0.03) * 0.8, 3.8, { kind: 'needle', color: '#ffd23a' });
+      },
+    },
+    box: [-250, -172, 500, 352],
+    shadowT: [36, 60, 1],
+    breaks: null,
+    shadow(c) {
+      if (artShadow(c, 'gol1', this.shadowT)) return;
+      c.save(); c.translate(36, 60); c.scale(GOL_SCALE, GOL_SCALE); c.fillStyle = 'rgba(0,0,0,.18)'; G.poly(c, GOLIATH_WING); G.ell(c, 0, 10, 24, 150); c.restore();
+    },
+    hull(c, b) {
+      const fl = b.flash > 0;
+      if (drawArt(c, 'gol1', fl ? 'flash' : '')) {
+        for (const ex of [-200, -150, -100, -50, 50, 100, 150, 200]) artProp(c, ex * GOL_SCALE, 51 * GOL_SCALE, 16 * GOL_SCALE);
+        return;
+      }
+      c.save(); c.scale(GOL_SCALE, GOL_SCALE);
+      const body = fl ? '#c8ccd2' : '#6b6e66', wcol = fl ? '#b8bcc2' : '#5c5f58';
+      const wing = GOLIATH_WING;
+      c.fillStyle = wcol; G.rrect(c, -85, -142, 170, 20, 6); c.fill();
+      G.poly(c, wing);
+      c.fillStyle = '#c43b2c'; c.fillRect(-228, -12, 10, 20); c.fillRect(218, -12, 10, 20);
+      for (const ex of [-200, -150, -100, -50, 50, 100, 150, 200]) {
+        c.fillStyle = '#3a3f46'; G.ell(c, ex, 26, 9, 22);
+        c.fillStyle = 'rgba(25,25,25,.4)'; G.ell(c, ex, 50, 12 + 3 * ((G.frame >> 1) % 2), 2);
+      }
+      c.fillStyle = body; G.ell(c, 0, 10, 27, 155);
+      c.fillStyle = 'rgba(0,0,0,.12)'; G.ell(c, 0, 10, 10, 140);
+      c.fillStyle = '#9fd2e0'; G.ell(c, 0, 140, 14, 12);
+      c.restore();
+    },
+  };
+  {
+    const d = BOMBER, k = GOL_SCALE;
+    d.core = d.core.map((v) => v * k);
+    d.parts = d.parts.map((p) => Object.assign({}, p, { dx: p.dx * k, dy: p.dy * k, r: p.r * k }));
+    d.body = d.body.map((a) => a.map((v) => v * k));
+    d.box = d.box.map((v) => v * k);
+  }
+
+  /* ---------- 최종 보스 1페이즈: 거대 전차 (tank.png) ----------
+     포탑은 그림에 그려져 있어 판정만 둠 (baked). 좌표는 그림 픽셀(TK) */
+  const tankPart = (x, y, r, hp, f, off) => {
+    const [dx, dy, pr] = TK(x, y, r);
+    return { dx, dy, r: pr, hp, f, off };
+  };
+  const TANK_WHEELS = [[122, 40], [555, 40], [122, 750], [555, 750]].map(([x, y]) => TK(x, y));
+  const TANK = {
+    name: 'GOLIATH', sub: '초중전차', ty: 180,
+    baked: true, ground: true,
+    core: TK(338.5, 872), // 쌍포신 끝 가운데
+    muzzles: [TK(281, 872), TK(396, 872)], // 왼쪽·오른쪽 포구
+    // 네 모서리 쌍포 + 양옆 미사일 포드
+    parts: [
+      tankPart(117, 586, 46, 220, 'gun', 0),
+      tankPart(560, 586, 46, 220, 'gun', 30),
+      tankPart(117, 216, 46, 220, 'gun', 15),
+      tankPart(560, 216, 46, 220, 'gun', 45),
+      tankPart(92, 408, 50, 180, 'pod', 0),
+      tankPart(585, 408, 50, 180, 'pod', 8),
+    ],
+    // 양옆은 맨 뒤에만 판정을 둠: 앞 포탑을 부수면 그 뒤의 포드·뒷포탑도 노릴 수 있게
+    body: [TK(338, 120, 125), TK(338, 385, 160), TK(338, 610, 140), TK(338, 790, 85), TK(115, 90, 80), TK(562, 90, 80)],
+    // 폭발·연기가 나는 자리 (양옆 차체 포함)
+    boom: [TK(338, 120, 125), TK(338, 385, 160), TK(338, 610, 140), TK(115, 130, 90), TK(562, 130, 90), TK(115, 400, 90), TK(562, 400, 90), TK(115, 650, 90), TK(562, 650, 90)],
+    move(b) {
+      b.x = G.W / 2 + Math.sin(b.t * 0.006) * 45;
+      b.y = this.ty + Math.sin(b.t * 0.009) * 8;
+    },
+    pf: {
+      gun(b, p, x, y) { if ((b.pt + p.off) % 60 === 0) G.pat.aimed(x, y, 3.2, 3, 0.2, { color: '#ff6a3a' }); },
+      pod(b, p, x, y) {
+        if ((b.pt + p.off) % 16 === 0) G.eb(x, y + p.r, DOWN + Math.sin(b.pt * 0.03) * 0.8, 3.8, { kind: 'needle', color: '#ffd23a' });
+      },
+    },
+    box: TANK_BOX,
+    shadowT: [7, 10, 1],
+    breaks: null,
+    shadow(c) {
+      // 바퀴에서 이는 모래 먼지 (바깥쪽 위로 퍼지며 사라짐)
+      c.save();
+      TANK_WHEELS.forEach(([x, y], w) => {
+        const side = x < 0 ? -1 : 1;
+        for (let i = 0; i < 4; i++) {
+          const q = ((G.frame / 56 + i / 4 + w * 0.13) % 1);
+          c.fillStyle = `rgba(238,218,178,${0.55 * (1 - q)})`;
+          G.circ(c, x + side * (10 + q * 26), y - q * 30 + (i % 2) * 8, 6 + q * 13);
+        }
+      });
+      c.restore();
+      if (artShadow(c, 'tank', this.shadowT)) return;
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(-90, -128, 194, 252);
+    },
+    hull(c, b) {
+      const fl = b.flash > 0;
+      if (drawArt(c, 'tank', fl ? 'flash' : '')) return;
+      c.fillStyle = fl ? '#b8bcc2' : '#3a3a38'; c.fillRect(-94, -148, 40, 264); c.fillRect(54, -148, 40, 264);
+      c.fillStyle = fl ? '#c8ccd2' : '#b08a4c'; c.fillRect(-60, -138, 120, 234); G.circ(c, 0, -18, 58);
+      c.fillStyle = fl ? '#ffffff' : '#5c6058'; c.fillRect(-26, 24, 13, 126); c.fillRect(13, 24, 13, 126);
     },
   };
 
@@ -509,37 +639,19 @@
       },
     },
 
-    goliath: {
-      name: 'GOLIATH', sub: '초거대 폭격기', ty: 170, score: 200000,
-      split: true, rage: '날개 손상 — 전 포탑 일제 사격!',
-      robot: true, // 2페이즈 체력이 0이 되면 변신 컷신 → 3페이즈 로봇(ROBOT)
-      swap: true,  // 2페이즈 컷신에서 그림이 01 → 02 로 바뀜
-      baked: true, // 포탑이 그림에 그려져 있음 (판정만)
-      core: [0, 115],
-      // 날개 아래 미사일 포드(바깥 2·안쪽 2) + 기수 쌍포
-      parts: [
-        { dx: -73, dy: 20, r: 15, hp: 220, f: 'wing', off: 0 },
-        { dx: 73, dy: 20, r: 15, hp: 220, f: 'wing', off: 30 },
-        { dx: -200, dy: 20, r: 15, hp: 220, f: 'wing', off: 15 },
-        { dx: 200, dy: 20, r: 15, hp: 220, f: 'wing', off: 45 },
-        { dx: 0, dy: 73, r: 17, hp: 260, f: 'nose', off: 0 },
-      ],
-      body: [[0, -100, 28], [0, -30, 30], [0, 40, 30], [0, 110, 24], [-80, 4, 26], [80, 4, 26], [-150, 0, 22], [150, 0, 22], [-215, -4, 16], [215, -4, 16], [-62, -140, 18], [62, -140, 18]],
-      move(b) {
-        b.x = G.W / 2 + Math.sin(b.t * 0.01) * 45;
-        b.y = this.ty + Math.sin(b.t * 0.017) * 18;
-      },
-      pf: {
-        wing(b, p, x, y) { if ((b.pt + p.off) % 60 === 0) G.pat.aimed(x, y, 3.2, 3, 0.2, { color: '#ff6a3a' }); },
-        nose(b, p, x, y) {
-          if (b.pt % 8 === 0) G.eb(x, y, DOWN + Math.sin(b.pt * 0.03) * 0.8, 3.8, { kind: 'needle', color: '#ffd23a' });
-        },
-      },
+    // 1페이즈 전차(TANK) → 2페이즈 폭격기(BOMBER) → 3페이즈 로봇(ROBOT). 본체 공격은 모두 여기 phases 에 있음
+    goliath: Object.assign({}, TANK, {
+      score: 200000,
+      split: true, rage: '전차 파괴 — 폭격기 형태로 이륙!',
+      robot: true,  // 2페이즈 체력이 0이 되면 변신 컷신 → 3페이즈 로봇
+      swap: BOMBER, // 2페이즈 컷신에서 이 형태로 바뀜 (포탑도 새로 생김)
       phases: [
         { hp: 1900, fn(b, x, y) {
-          if (b.pt % 30 === 0) G.pat.aimed(x, y, 3, 9, 0.14);
-          if (b.pt % 30 === 15) G.pat.fan(x, y, DOWN, 2.6, 8, 0.22, { kind: 'big', color: '#ff8a2a' });
-          if (b.pt % 8 === 4) for (let k = 0; k < 2; k++) G.eb(x, y, b.pt * 0.03 + k * Math.PI, 2, { kind: 'small', color: '#ffd23a' });
+          // 전차 쌍포신: 조준탄은 왼쪽·오른쪽 번갈아, 부채탄은 그 반대쪽, 회전탄은 양쪽에서 한 갈래씩
+          const mx = b.def.muzzles.map((m) => b.x + m[0]), side = ((b.pt / 30) | 0) % 2;
+          if (b.pt % 30 === 0) G.pat.aimed(mx[side], y, 3, 9, 0.14);
+          if (b.pt % 30 === 15) G.pat.fan(mx[1 - side], y, DOWN, 2.6, 8, 0.22, { kind: 'big', color: '#ff8a2a' });
+          if (b.pt % 8 === 4) for (let k = 0; k < 2; k++) G.eb(mx[k], y, b.pt * 0.03 + k * Math.PI, 2, { kind: 'small', color: '#ffd23a' });
         } },
         { hp: 2100, fn(b, x, y) {
           if (b.pt % 6 === 0) {
@@ -569,44 +681,8 @@
           }
         } },
       ],
-      box: [-250, -172, 500, 352],
-      shadowT: [36, 60, 1],
-      breaks: null, // 2페이즈 컷신에서는 조각 대신 그림이 02 로 바뀜
-      shadow(c, b) {
-        if (artShadow(c, GOL_ART[b.form || 0], this.shadowT)) return;
-        c.save(); c.translate(36, 60); c.scale(GOL_SCALE, GOL_SCALE); c.fillStyle = 'rgba(0,0,0,.18)'; G.poly(c, GOLIATH_WING); G.ell(c, 0, 10, 24, 150); c.restore();
-      },
-      hull(c, b) {
-        const fl = b.flash > 0;
-        if (drawArt(c, GOL_ART[b.form || 0], fl ? 'flash' : '')) {
-          if (!b.form) for (const ex of [-200, -150, -100, -50, 50, 100, 150, 200]) artProp(c, ex * GOL_SCALE, 51 * GOL_SCALE, 16 * GOL_SCALE);
-          return;
-        }
-        c.save(); c.scale(GOL_SCALE, GOL_SCALE);
-        const body = fl ? '#c8ccd2' : '#6b6e66', wcol = fl ? '#b8bcc2' : '#5c5f58';
-        const wing = GOLIATH_WING;
-        c.fillStyle = wcol; G.rrect(c, -85, -142, 170, 20, 6); c.fill();
-        G.poly(c, wing);
-        c.fillStyle = '#c43b2c'; c.fillRect(-228, -12, 10, 20); c.fillRect(218, -12, 10, 20);
-        for (const ex of [-200, -150, -100, -50, 50, 100, 150, 200]) {
-          c.fillStyle = '#3a3f46'; G.ell(c, ex, 26, 9, 22);
-          c.fillStyle = 'rgba(25,25,25,.4)'; G.ell(c, ex, 50, 12 + 3 * ((G.frame >> 1) % 2), 2);
-        }
-        c.fillStyle = body; G.ell(c, 0, 10, 27, 155);
-        c.fillStyle = 'rgba(0,0,0,.12)'; G.ell(c, 0, 10, 10, 140);
-        c.fillStyle = '#9fd2e0'; G.ell(c, 0, 140, 14, 12);
-        c.restore();
-      },
-    },
+    }),
   };
-  // GOLIATH 좌표(판정·포탑·코어)는 원래 크기 그림 기준으로 적혀 있음 → GOL_SCALE 만큼 줄임
-  {
-    const d = G.BOSSES.goliath, k = GOL_SCALE;
-    d.core = d.core.map((v) => v * k);
-    d.parts = d.parts.map((p) => Object.assign({}, p, { dx: p.dx * k, dy: p.dy * k, r: p.r * k }));
-    d.body = d.body.map((a) => a.map((v) => v * k));
-    d.box = d.box.map((v) => v * k);
-  }
 
   /* 중간보스: 스테이지마다 강화되는 대형 폭격기 */
   function makeMidDef() {
@@ -634,6 +710,9 @@
     };
   }
 
+  const makeParts = (def, mul) => def.parts.map((p) =>
+    Object.assign({}, p, { hp: Math.round(p.hp * mul), hpMax: Math.round(p.hp * mul), alive: true, flash: 0, ang: DOWN }));
+
   G.startBoss = (key) => {
     const def = key === 'mid' ? makeMidDef() : G.BOSSES[key];
     const mul = def.mid ? 1 : (G.BOSS_HP_MUL[key] || 1);
@@ -641,7 +720,7 @@
       hpMul: mul,
       def, mid: !!def.mid, x: G.W / 2, y: -230, t: 0, pt: 0,
       phase: -1, state: 'enter', hp: 0, hpMax: 1, flash: 0, pause: 0, dying: 0,
-      parts: def.parts.map((p) => Object.assign({}, p, { hp: Math.round(p.hp * mul), hpMax: Math.round(p.hp * mul), alive: true, flash: 0, ang: DOWN })),
+      parts: makeParts(def, mul),
       broken: [],  // 떨어져 나간(또는 떨어지는 중인) 조각 { ch, done, emit }
       breaking: null,
       frags: [],   // 화면에 날아가는 조각
@@ -824,7 +903,7 @@
     b.state = 'cutscene';
     b.cut = 0;
     b.hp = Math.round(b.hpMax * RAGE_AT);
-    G.cutscene = { t: 0, dur: CUT_DUR, title: 'PHASE 2', name: def.name, sub: def.sub, line: def.rage, textAt: 30 };
+    G.cutscene = { t: 0, dur: CUT_DUR, title: 'PHASE 2', name: def.name, sub: (def.swap || def).sub, line: def.rage, textAt: 30 };
     G.explode(b.x + def.core[0], b.y + def.core[1], 1.8);
     G.flash = Math.max(G.flash, 0.6);
     G.shake = Math.max(G.shake, 16);
@@ -834,7 +913,7 @@
   // 큰 연기 구름: 보스 몸 곳곳에 (그림이 바뀌는 순간을 가림)
   function smokeBurst(b, n, size) {
     for (let i = 0; i < n; i++) {
-      const bd = G.pick(b.def.body);
+      const bd = G.pick(b.def.boom || b.def.body);
       G.smoke(b.x + bd[0] + G.rand(-bd[2], bd[2]), b.y + bd[1] + G.rand(-bd[2], bd[2]), G.rand(size * 0.6, size), G.rand(-0.8, -0.2));
     }
   }
@@ -871,8 +950,8 @@
     } else if (t === TF_BLAST) {
       // 2) 큰 섬광과 연기 속에서 로봇 형태로 바뀜 (처음엔 검은 실루엣)
       const old = b.def;
-      b.def = Object.assign({}, old, ROBOT, { robot: false, swap: false, split: true, phases: old.phases });
-      b.parts = ROBOT.parts.map((p) => Object.assign({}, p, { hp: Math.round(p.hp * b.hpMul), hpMax: Math.round(p.hp * b.hpMul), alive: true, flash: 0, ang: DOWN }));
+      b.def = Object.assign({}, old, ROBOT, { robot: false, swap: null, split: true, phases: old.phases });
+      b.parts = makeParts(ROBOT, b.hpMul);
       b.broken = []; b.off = new Set(); b.cv = null; b.flash = 0;
       b.dark = 0.9; b.eyes = 0;
       b.hp = 0; b.hpMax = Math.round(old.phases[2].hp * b.hpMul);
@@ -1026,9 +1105,9 @@
         }
         if (b.cut % 24 === 0 && b.cut < CUT_BREAK + BREAK_DUR) G.audio.play('warning');
         if (def.swap && b.cut >= CUT_BREAK && b.cut < CUT_SWAP) {
-          // 최종 보스: 곳곳이 터지며 번쩍이다가 섬광·연기와 함께 02 그림으로 바뀜
+          // 최종 보스: 곳곳이 터지며 번쩍이다가 섬광·연기와 함께 폭격기로 바뀜
           if (b.cut % 5 === 0) {
-            const bd = G.pick(def.body);
+            const bd = G.pick(def.boom || def.body);
             G.explode(b.x + bd[0] + G.rand(-bd[2], bd[2]) * 0.7, b.y + bd[1] + G.rand(-bd[2], bd[2]) * 0.7, G.rand(0.5, 1));
             if (b.cut % 15 === 0) G.audio.play('explode');
           }
@@ -1036,8 +1115,9 @@
           b.flash = b.cut % 8 < 2 ? 2 : 0;
           G.shake = Math.max(G.shake, 2 + ((b.cut - CUT_BREAK) / (CUT_SWAP - CUT_BREAK)) * 5);
         } else if (def.swap && b.cut === CUT_SWAP) {
-          b.form = 1;
-          b.flash = 0;
+          b.def = Object.assign({}, def, def.swap, { swap: null });
+          b.parts = makeParts(b.def, b.hpMul);
+          b.flash = 0; b.mz = 0;
           G.explode(b.x, b.y, 3);
           smokeBurst(b, 30, 28);
           G.flash = 0.9;
