@@ -1,10 +1,11 @@
-# GitHub Pages로 배포하기
+# GitHub + Cloudflare Pages로 배포하기
 
 SKY ACE를 인터넷 주소로 올려서 친구들이 브라우저(PC·휴대폰)에서 바로 할 수 있게 하는 방법.
-빌드 과정이 없으니 폴더를 그대로 GitHub에 올리고 GitHub Pages를 켜면 된다.
+빌드 과정이 없으니 폴더를 그대로 GitHub에 올리면, Cloudflare Pages가 자동으로 가져가 새 주소에 반영한다.
 
 - 저장소: https://github.com/kyunghoon95/SkyAce
-- 게임 주소: https://kyunghoon95.github.io/SkyAce/
+- **게임 주소: https://skyace.pages.dev/** (Cloudflare Pages)
+- 예전 주소: https://kyunghoon95.github.io/SkyAce/ (GitHub Pages, 이미 링크를 받은 친구들을 위해 켜 둠. 같이 갱신됨)
 
 ---
 
@@ -59,6 +60,12 @@ git push -u origin main          # GitHub로 보내기
 3. Branch: **main**, 폴더: **/ (root)** → **Save**
 4. 1~2분 뒤 `https://아이디.github.io/SkyAce/` 로 접속
 
+### 1-6. Cloudflare Pages 연결 (지금 쓰는 주소, 이미 끝남)
+- Cloudflare의 `skyace` 프로젝트가 GitHub 저장소 `SkyAce`의 main 브랜치와 연결돼 있다. 따로 할 일 없이 `git push`만 하면 자동 배포된다
+- 배포 확인: https://dash.cloudflare.com → **Workers & Pages** → **skyace** → Deployments
+- 저장소를 비공개로 바꾸면 무료 계정에서는 예전 GitHub 주소가 열리지 않는다
+- 이 컴퓨터에 저장된 최고 점수·이름은 주소마다 따로다. 온라인 순위표는 두 주소가 함께 쓴다
+
 ---
 
 ## 2. 게임을 고친 뒤 다시 올리기 (매번)
@@ -73,7 +80,7 @@ git push                         # GitHub로 보내기
 ```
 - 1~2분 뒤 같은 주소에 반영된다
 - 바로 안 바뀌어 보이면 브라우저에서 **Ctrl + F5** (캐시 무시 새로고침). 휴대폰은 탭을 닫았다 다시 열기
-- 배포 진행 상황: 저장소 → **Actions** 탭 (초록 체크면 완료)
+- 배포 진행 상황: Cloudflare는 1-6의 Deployments, 예전 주소는 저장소 → **Actions** 탭 (초록 체크면 완료)
 
 ### 특정 파일만 올리고 싶을 때
 ```bash
@@ -175,7 +182,7 @@ git push
 ```html
 <meta property="og:title" content="SKY ACE">
 <meta property="og:description" content="세로 스크롤 탄막 슈팅게임 — 친구들과 온라인 순위 대결!">
-<meta property="og:image" content="https://kyunghoon95.github.io/SkyAce/assets/og.png?v=1">
+<meta property="og:image" content="https://skyace.pages.dev/assets/og.png?v=1">
 ```
 - 섬네일 그림: `assets/og.png` (**1200×630** 권장)
 - `og:image`는 반드시 `https://`로 시작하는 **전체 주소**
@@ -199,6 +206,6 @@ git push
 | `git push`에서 로그인 창이 안 뜸 | 작업 표시줄에 숨어 있는지 확인. 그래도 안 되면 `git credential-manager github login` |
 | `! [rejected] ... (fetch first)` | GitHub 쪽에 내 컴퓨터에 없는 변경이 있음 → `git pull` 후 다시 `git push` |
 | `LF will be replaced by CRLF` 경고 | 줄바꿈 형식 안내일 뿐, 무시해도 됨 |
-| 사이트가 404 | Settings → Pages에서 Branch가 main / (root)인지 확인. 첫 배포는 몇 분 걸릴 수 있음 |
-| 고쳤는데 사이트가 그대로 | Actions 탭에서 배포가 끝났는지 확인 → Ctrl + F5 |
+| 예전 GitHub 주소가 404 | Settings → Pages에서 Branch가 main / (root)인지 확인. 첫 배포는 몇 분 걸릴 수 있음 |
+| 고쳤는데 사이트가 그대로 | Cloudflare의 Deployments(예전 주소는 Actions 탭)에서 배포가 끝났는지 확인 → Ctrl + F5 |
 | 커밋 메시지를 잘못 씀 (아직 push 전) | `git commit --amend -m "새 메시지"` |
